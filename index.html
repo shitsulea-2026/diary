@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Лея — блог ши-тцу</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #fdf6f0;
+    color: #3a2e2a;
+    line-height: 1.6;
+  }
+  header {
+    background: linear-gradient(135deg, #f8d5c4, #fce8dd);
+    padding: 1.5rem 2rem;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    border-bottom: 3px solid #e8b4a0;
+  }
+  header img {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  }
+  header h1 { font-size: 1.8rem; color: #6b4c3b; }
+  header nav { margin-left: auto; display: flex; gap: 1rem; flex-wrap: wrap; }
+  header nav a {
+    background: #fff;
+    color: #6b4c3b;
+    text-decoration: none;
+    padding: 0.5rem 1rem;
+    border-radius: 20px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    transition: 0.2s;
+  }
+  header nav a:hover { background: #6b4c3b; color: #fff; }
+
+  main { max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  }
+  .card h2 { color: #6b4c3b; margin-bottom: 0.8rem; font-size: 1.3rem; }
+
+  /* Приветствие */
+  .hero { text-align: center; }
+  .hero p { font-size: 1.1rem; }
+
+  /* Угощения */
+  .treat-box { text-align: center; }
+  .treat-count {
+    font-size: 3rem;
+    font-weight: 800;
+    color: #e8a87c;
+    margin: 0.5rem 0;
+  }
+  .btn {
+    background: #e8a87c;
+    color: #fff;
+    border: none;
+    padding: 0.7rem 1.8rem;
+    border-radius: 25px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .btn:hover { background: #d4916a; }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+
+  /* Пятнашки */
+  .puzzle-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    max-width: 300px;
+    margin: 1rem auto;
+  }
+  .puzzle-cell {
+    aspect-ratio: 1;
+    background: #fce8dd;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #6b4c3b;
+    cursor: pointer;
+    user-select: none;
+    transition: 0.15s;
+  }
+  .puzzle-cell.empty { background: #f0e0d6; cursor: default; }
+  .puzzle-cell:not(.empty):hover { background: #f8d5c4; transform: scale(1.05); }
+  .puzzle-msg { text-align: center; font-weight: 600; color: #e8a87c; min-height: 1.5em; }
+  .puzzle-controls { text-align: center; margin-top: 0.5rem; }
+
+  /* Дневник */
+  .diary-post {
+    border-left: 4px solid #e8a87c;
+    padding-left: 1rem;
+    margin-bottom: 1.2rem;
+  }
+  .diary-post .meta { font-size: 0.85rem; color: #9a8a80; }
+  .diary-post .actions { margin-top: 0.5rem; display: flex; gap: 1rem; align-items: center; }
+  .like-btn {
+    background: none;
+    border: 1px solid #e8a87c;
+    color: #e8a87c;
+    padding: 0.3rem 0.9rem;
+    border-radius: 20px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: 0.2s;
+  }
+  .like-btn:hover { background: #e8a87c; color: #fff; }
+  .like-btn.liked { background: #e8a87c; color: #fff; }
+  .comment-form { display: flex; gap: 0.5rem; margin-top: 0.5rem; flex-wrap: wrap; }
+  .comment-form input, .comment-form textarea {
+    padding: 0.5rem;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 0.9rem;
+  }
+  .comment-form input { width: 140px; }
+  .comment-form textarea { flex: 1; min-width: 180px; min-height: 40px; resize: vertical; }
+  .comment-form button {
+    background: #6b4c3b;
+    color: #fff;
+    border: none;
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .comments-list { margin-top: 0.6rem; font-size: 0.9rem; }
+  .comment-item { background: #fdf6f0; padding: 0.5rem 0.8rem; border-radius: 8px; margin-top: 0.4rem; }
+
+  /* Вопросы */
+  .question-form { display: flex; flex-direction: column; gap: 0.6rem; max-width: 500px; }
+  .question-form input, .question-form textarea {
+    padding: 0.6rem;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 1rem;
+  }
+  .question-form textarea { min-height: 80px; resize: vertical; }
+  .question-form button { align-self: flex-start; }
+
+  /* Автор */
+  .admin-bar {
+    background: #3a2e2a;
+    color: #fff;
+    padding: 0.6rem 1.5rem;
+    display: none;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    font-size: 0.9rem;
+  }
+  .admin-bar.show { display: flex; }
+  .admin-bar button {
+    background: #e8a87c;
+    color: #fff;
+    border: none;
+    padding: 0.3rem 1rem;
+    border-radius: 15px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .login-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  .login-modal.show { display: flex; }
+  .login-box {
+    background: #fff;
+    padding: 2rem;
+    border-radius: 16px;
+    width: 320px;
+    text-align: center;
+  }
+  .login-box input {
+    width: 100%;
+    padding: 0.6rem;
+    margin: 0.4rem 0;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 1rem;
+  }
+  .login-box .error { color: #c0392b; font-size: 0.85rem; min-height: 1.2em; }
+  .login-box button { width: 100%; margin-top: 0.5rem; }
+  .login-toggle {
+    position: fixed;
+    bottom: 1rem;
+    right: 1rem;
+    background: #6b4c3b;
+    color: #fff;
+    border: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    font-size: 1.2rem;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+    z-index: 50;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <img src="logo.png" alt="Логотип Леи">
+  <h1>Привет, я Лея! 🐾</h1>
+  <nav>
+    <a href="#diary">Дневник</a>
+    <a href="#treats">Вкусняшки</a>
+    <a href="#puzzle">Найди игрушку</a>
+    <a href="#questions">Вопросы</a>
+  </nav>
+</header>
+
+<div class="admin-bar" id="adminBar">
+  <span>👑 Режим автора</span>
+  <button onclick="logout()">Выйти</button>
+</div>
+
+<main>
+
+  <!-- Приветствие -->
+  <section class="card hero">
+    <h2>Приветствие от Леи</h2>
+    <p>Привет! Меня зовут <strong>Лея</strong>, я ши-тцу. Я люблю гулять, спать на подушках и выпрашивать вкусняшки. Этот блог — мой личный дневник. Заходи, читай, ставь лайки и задавай вопросы!</p>
+    <p style="margin-top:0.5rem;">📸 <a href="https://cloud.mail.ru/" target="_blank">Фото и видео Леи в Облаке Mail.ru</a></p>
+  </section>
+
+  <!-- Угощения -->
+  <section class="card treat-box" id="treats">
+    <h2>🍖 Угощения для Леи</h2>
+    <p>Нажми на кнопку — и Лея получит вкусняшку!</p>
+    <div class="treat-count" id="treatCount">0</div>
+    <button class="btn" id="treatBtn" onclick="giveTreat()">Дать вкусняшку</button>
+  </section>
+
+  <!-- Пятнашки -->
+  <section class="card" id="puzzle">
+    <h2>🧩 Найди игрушку (пятнашки)</h2>
+    <p style="text-align:center;font-size:0.9rem;color:#9a8a80;">Передвигай костяшки, чтобы собрать числа по порядку. Пустая клетка — это место, где Лея спрятала игрушку.</p>
+    <div class="puzzle-grid" id="puzzleGrid"></div>
+    <div class="puzzle-msg" id="puzzleMsg"></div>
+    <div class="puzzle-controls">
+      <button class="btn" onclick="initPuzzle()">Перемешать</button>
+    </div>
+  </section>
+
+  <!-- Дневник -->
+  <section class="card" id="diary">
+    <h2>📔 Дневник Леи</h2>
+    <div id="diaryList"></div>
+  </section>
+
+  <!-- Вопросы -->
+  <section class="card" id="questions">
+    <h2>❓ Вопросы читателей</h2>
+    <p style="margin-bottom:0.8rem;">Напиши свой вопрос Лее — она обязательно ответит!</p>
+    <div class="question-form">
+      <input type="text" id="qAuthor" placeholder="Твоё имя" maxlength="50">
+      <textarea id="qText" placeholder="Твой вопрос..." maxlength="500"></textarea>
+      <button class="btn" onclick="sendQuestion()">Отправить вопрос</button>
+    </div>
+    <div id="questionStatus" style="margin-top:0.5rem;font-size:0.9rem;color:#6b4c3b;"></div>
+  </section>
+
+</main>
+
+<!-- Кнопка входа автора -->
+<button class="login-toggle" onclick="showLogin()" title="Вход для автора">🔑</button>
+
+<!-- Модальное окно входа -->
+<div class="login-modal" id="loginModal">
+  <div class="login-box">
+    <h3>Вход для автора</h3>
+    <input type="text" id="loginUser" placeholder="Логин">
+    <input type="password" id="loginPass" placeholder="Пароль">
+    <div class="error" id="loginError"></div>
+    <button class="btn" onclick="doLogin()">Войти</button>
+    <button style="background:#ccc;margin-top:0.4rem;" onclick="hideLogin()">Отмена</button>
+  </div>
+</div>
+
+<script>
+// ====== КОНФИГУРАЦИЯ ======
+const API_URL = 'https://script.google.com/macros/s/AKfycbycc3Gm_y6IWoi7YDR86i1bQ2tny95bLZE_AM-X5E6I8RbJ4ebh0sowDM4UPHqKA4uHbw/exec'; // <-- ЗАМЕНИТЕ!
+
+let appData = { diary: [], comments: {}, questions: [], treats: 0 };
+let isAdmin = false;
+let likedPosts = JSON.parse(localStorage.getItem('leia_liked') || '[]');
+
+// ====== ЗАГРУЗКА ДАННЫХ ======
+async function loadData() {
+  try {
+    const res = await fetch(API_URL);
+    const json = await res.json();
+    if (!json.ok) return;
+
+    const rows = json.data;
+    appData.diary = rows.filter(r => r.type === 'diary');
+    appData.questions = rows.filter(r => r.type === 'question');
+    appData.comments = {};
+    rows.filter(r => r.type === 'comment').forEach(c => {
+      if (!appData.comments[c.id]) appData.comments[c.id] = [];
+      appData.comments[c.id].push(c);
+    });
+    const treatRow = rows.find(r => r.type === 'treat');
+    appData.treats = treatRow ? treatRow.likes : 0;
+
+    renderAll();
+  } catch (e) {
+    console.error('Load error:', e);
+  }
+}
+
+// ====== РЕНДЕР ======
+function renderAll() {
+  document.getElementById('treatCount').textContent = appData.treats;
+  renderDiary();
+}
+
+function renderDiary() {
+  const container = document.getElementById('diaryList');
+  if (!appData.diary.length) {
+    container.innerHTML = '<p style="color:#9a8a80;">Пока нет записей. Лея скоро что-нибудь напишет!</p>';
+    return;
+  }
+  container.innerHTML = appData.diary.map(post => {
+    const id = post.id;
+    const liked = likedPosts.includes(String(id));
+    const comments = appData.comments[id] || [];
+    return `
+      <div class="diary-post">
+        <div class="meta">${post.timestamp ? new Date(post.timestamp).toLocaleDateString('ru-RU') : ''}</div>
+        <p>${escapeHtml(post.text)}</p>
+        <div class="actions">
+          <button class="like-btn ${liked ? 'liked' : ''}" onclick="likePost('${id}')">
+            ❤️ ${post.likes || 0}
+          </button>
+        </div>
+        <div class="comments-list">
+          ${comments.map(c => `<div class="comment-item"><strong>${escapeHtml(c.author)}:</strong> ${escapeHtml(c.text)}</div>`).join('')}
+        </div>
+        <div class="comment-form">
+          <input type="text" id="cAuthor_${id}" placeholder="Имя" maxlength="50">
+          <textarea id="cText_${id}" placeholder="Комментарий..." maxlength="300"></textarea>
+          <button onclick="addComment('${id}')">Отправить</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function escapeHtml(s) {
+  if (!s) return '';
+  return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+// ====== ДЕЙСТВИЯ ======
+async function giveTreat() {
+  const btn = document.getElementById('treatBtn');
+  btn.disabled = true;
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'treat' })
+    });
+    const json = await res.json();
+    if (json.ok) {
+      appData.treats = json.count;
+      document.getElementById('treatCount').textContent = json.count;
+    }
+  } catch (e) { console.error(e); }
+  btn.disabled = false;
+}
+
+async function likePost(id) {
+  if (likedPosts.includes(String(id))) return;
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'like', id: id })
+    });
+    const json = await res.json();
+    if (json.ok) {
+      likedPosts.push(String(id));
+      localStorage.setItem('leia_liked', JSON.stringify(likedPosts));
+      const post = appData.diary.find(p => String(p.id) === String(id));
+      if (post) post.likes = json.likes;
+      renderDiary();
+    }
+  } catch (e) { console.error(e); }
+}
+
+async function addComment(postId) {
+  const author = document.getElementById('cAuthor_' + postId).value.trim() || 'Гость';
+  const text = document.getElementById('cText_' + postId).value.trim();
+  if (!text) return;
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'comment', postId, author, text })
+    });
+    const json = await res.json();
+    if (json.ok) {
+      await loadData();
+    }
+  } catch (e) { console.error(e); }
+}
+
+async function sendQuestion() {
+  const author = document.getElementById('qAuthor').value.trim() || 'Гость';
+  const text = document.getElementById('qText').value.trim();
+  if (!text) {
+    document.getElementById('questionStatus').textContent = 'Напиши вопрос!';
+    return;
+  }
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'question', author, text })
+    });
+    const json = await res.json();
+    if (json.ok) {
+      document.getElementById('qText').value = '';
+      document.getElementById('questionStatus').textContent = '✅ Вопрос отправлен! Лея ответит, когда проснётся.';
+    }
+  } catch (e) { console.error(e); }
+}
+
+// ====== ПЯТНАШКИ ======
+let puzzleTiles = [];
+let emptyIndex = 15;
+
+function initPuzzle() {
+  const nums = Array.from({ length: 15 }, (_, i) => i + 1);
+  // Перемешиваем
+  for (let i = nums.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [nums[i], nums[j]] = [nums[j], nums[i]];
+  }
+  puzzleTiles = [...nums, 0];
+  emptyIndex = 15;
+  document.getElementById('puzzleMsg').textContent = '';
+  renderPuzzle();
+}
+
+function renderPuzzle() {
+  const grid = document.getElementById('puzzleGrid');
+  grid.innerHTML = puzzleTiles.map((val, idx) => {
+    if (val === 0) return `<div class="puzzle-cell empty"></div>`;
+    return `<div class="puzzle-cell" onclick="moveTile(${idx})">${val}</div>`;
+  }).join('');
+}
+
+function moveTile(idx) {
+  const r = Math.floor(idx / 4), c = idx % 4;
+  const er = Math.floor(emptyIndex / 4), ec = emptyIndex % 4;
+  if (Math.abs(r - er) + Math.abs(c - ec) !== 1) return;
+
+  [puzzleTiles[idx], puzzleTiles[emptyIndex]] = [puzzleTiles[emptyIndex], puzzleTiles[idx]];
+  emptyIndex = idx;
+  renderPuzzle();
+  checkWin();
+}
+
+function checkWin() {
+  for (let i = 0; i < 15; i++) {
+    if (puzzleTiles[i] !== i + 1) return;
+  }
+  document.getElementById('puzzleMsg').textContent = '🎉 Лея нашла игрушку! Ура!';
+}
+
+// ====== АВТОР ======
+function showLogin() {
+  document.getElementById('loginModal').classList.add('show');
+}
+function hideLogin() {
+  document.getElementById('loginModal').classList.remove('show');
+  document.getElementById('loginError').textContent = '';
+}
+async function doLogin() {
+  const user = document.getElementById('loginUser').value.trim();
+  const pass = document.getElementById('loginPass').value;
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'login', user, pass })
+    });
+    const json = await res.json();
+    if (json.ok) {
+      isAdmin = true;
+      document.getElementById('adminBar').classList.add('show');
+      hideLogin();
+    } else {
+      document.getElementById('loginError').textContent = json.error || 'Ошибка входа';
+    }
+  } catch (e) {
+    document.getElementById('loginError').textContent = 'Ошибка соединения';
+  }
+}
+function logout() {
+  isAdmin = false;
+  document.getElementById('adminBar').classList.remove('show');
+}
+
+// ====== СТАРТ ======
+initPuzzle();
+loadData();
+</script>
+
+</body>
+</html>
