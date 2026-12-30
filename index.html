@@ -309,11 +309,22 @@
 
 <script>
 // ====== КОНФИГУРАЦИЯ ======
-const API_URL = 'https://script.google.com/macros/s/AKfycbzrUbmdmeTpWZ-EhVal_2uvogEOHFxXsNcdTgY_K4P1PFFCM_VuWVAdCl_2PuyjzS4p/exec'; // <-- ЗАМЕНИТЕ!
+const API_URL = 'https://script.google.com/macros/s/AKfycbycc3Gm_y6IWoi7YDR86i1bQ2tny95bLZE_AM-X5E6I8RbJ4ebh0sowDM4UPHqKA4uHbw/exec';
 
 let appData = { diary: [], comments: {}, questions: [], treats: 0 };
 let isAdmin = false;
 let likedPosts = JSON.parse(localStorage.getItem('leia_liked') || '[]');
+
+// ====== УНИВЕРСАЛЬНЫЙ POST (обход CORS) ======
+async function apiPost(payload) {
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    // ВАЖНО: text/plain, чтобы не было preflight-запроса
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  });
+  return res.json();
+}
 
 // ====== ЗАГРУЗКА ДАННЫХ ======
 async function loadData() {
@@ -387,15 +398,12 @@ async function giveTreat() {
   const btn = document.getElementById('treatBtn');
   btn.disabled = true;
   try {
-    const res = await fetch(API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'treat' })
-    });
-    const json = await res.json();
+    const json = await apiPost({ action: 'treat' });
     if (json.ok) {
       appData.treats = json.count;
       document.getElementById('treatCount').textContent = json.count;
+    } else {
+      console.error('Treat error:', json.error);
     }
   } catch (e) { console.error(e); }
   btn.disabled = false;
@@ -404,12 +412,7 @@ async function giveTreat() {
 async function likePost(id) {
   if (likedPosts.includes(String(id))) return;
   try {
-    const res = await fetch(API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'like', id: id })
-    });
-    const json = await res.json();
+    const json = await apiPost({ action: 'like', id: id });
     if (json.ok) {
       likedPosts.push(String(id));
       localStorage.setItem('leia_liked', JSON.stringify(likedPosts));
@@ -425,15 +428,8 @@ async function addComment(postId) {
   const text = document.getElementById('cText_' + postId).value.trim();
   if (!text) return;
   try {
-    const res = await fetch(API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'comment', postId, author, text })
-    });
-    const json = await res.json();
-    if (json.ok) {
-      await loadData();
-    }
+    const json = await apiPost({ action: 'comment', postId, author, text });
+    if (json.ok) await loadData();
   } catch (e) { console.error(e); }
 }
 
@@ -445,17 +441,17 @@ async function sendQuestion() {
     return;
   }
   try {
-    const res = await fetch(API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'question', author, text })
-    });
-    const json = await res.json();
+    const json = await apiPost({ action: 'question', author, text });
     if (json.ok) {
       document.getElementById('qText').value = '';
       document.getElementById('questionStatus').textContent = '✅ Вопрос отправлен! Лея ответит, когда проснётся.';
+    } else {
+      document.getElementById('questionStatus').textContent = 'Ошибка: ' + (json.error || 'неизвестно');
     }
-  } catch (e) { console.error(e); }
+  } catch (e) {
+    document.getElementById('questionStatus').textContent = 'Ошибка соединения';
+    console.error(e);
+  }
 }
 
 // ====== ПЯТНАШКИ ======
@@ -464,7 +460,6 @@ let emptyIndex = 15;
 
 function initPuzzle() {
   const nums = Array.from({ length: 15 }, (_, i) => i + 1);
-  // Перемешиваем
   for (let i = nums.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [nums[i], nums[j]] = [nums[j], nums[i]];
@@ -487,7 +482,6 @@ function moveTile(idx) {
   const r = Math.floor(idx / 4), c = idx % 4;
   const er = Math.floor(emptyIndex / 4), ec = emptyIndex % 4;
   if (Math.abs(r - er) + Math.abs(c - ec) !== 1) return;
-
   [puzzleTiles[idx], puzzleTiles[emptyIndex]] = [puzzleTiles[emptyIndex], puzzleTiles[idx]];
   emptyIndex = idx;
   renderPuzzle();
@@ -513,12 +507,7 @@ async function doLogin() {
   const user = document.getElementById('loginUser').value.trim();
   const pass = document.getElementById('loginPass').value;
   try {
-    const res = await fetch(API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'login', user, pass })
-    });
-    const json = await res.json();
+    const json = await apiPost({ action: 'login', user, pass });
     if (json.ok) {
       isAdmin = true;
       document.getElementById('adminBar').classList.add('show');
@@ -528,6 +517,7 @@ async function doLogin() {
     }
   } catch (e) {
     document.getElementById('loginError').textContent = 'Ошибка соединения';
+    console.error(e);
   }
 }
 function logout() {
