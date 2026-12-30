@@ -156,6 +156,30 @@
   .question-form textarea { min-height: 80px; resize: vertical; }
   .question-form button { align-self: flex-start; }
 
+  .media-block { margin: 0.6rem 0; }
+  .media-block img, .media-block video {
+    max-width: 100%;
+    border-radius: 12px;
+    display: block;
+  }
+  .media-block iframe {
+    max-width: 100%;
+    border-radius: 12px;
+    display: block;
+  }
+  .media-link {
+    display: inline-block;
+    background: #fdf6f0;
+    color: #6b4c3b;
+    padding: 0.4rem 0.8rem;
+    border-radius: 10px;
+    text-decoration: none;
+    word-break: break-all;
+    font-size: 0.9rem;
+    border: 1px solid #f0e0d6;
+  }
+  .media-link:hover { background: #fce8dd; }
+
   .admin-bar {
     background: #3a2e2a;
     color: #fff;
@@ -218,6 +242,7 @@
     box-shadow: 0 2px 10px rgba(0,0,0,0.2);
     z-index: 50;
   }
+  .hint { font-size: 0.8rem; color: #9a8a80; }
 </style>
 </head>
 <body>
@@ -245,7 +270,7 @@
     <h2>Приветствие от Леи</h2>
     <p>Привет! Меня зовут <strong>Лея</strong>, я ши-тцу. Я люблю гулять, спать на подушках и выпрашивать вкусняшки. Этот блог — мой личный дневник. Заходи, читай, ставь лайки и задавай вопросы!</p>
     <p style="margin-top:0.5rem;">📸 <a href="https://cloud.mail.ru/public/EQQF/tXoVqyana" target="_blank">Фото</a></p>
-   <p style="margin-top:0.5rem;">📸 <a href="https://cloud.mail.ru/public/WMSM/Cu4yWeFjH" target="_blank">видео</a></p>
+    <p style="margin-top:0.5rem;">📸 <a href="https://cloud.mail.ru/public/WMSM/Cu4yWeFjH" target="_blank">видео</a></p>
   </section>
 
   <!-- Угощения -->
@@ -272,6 +297,11 @@
     <h2>✍️ Новый пост в дневник</h2>
     <div class="question-form">
       <textarea id="newPostText" placeholder="Что написать в дневник..." maxlength="1000"></textarea>
+      <input type="text" id="newPostMedia" placeholder="Ссылка на фото или видео (необязательно)" maxlength="500">
+      <div class="hint">
+        Поддерживаются прямые ссылки на картинки (.jpg, .png, .gif, .webp), видео (.mp4, .webm, .mov) и YouTube.
+        Ссылки на страницы Mail.ru, Google Drive и т.п. будут показаны как кликабельная ссылка.
+      </div>
       <button class="btn" onclick="addPost()">Опубликовать</button>
     </div>
     <div id="newPostStatus" style="margin-top:0.5rem;font-size:0.9rem;color:#6b4c3b;"></div>
@@ -315,7 +345,7 @@
 
 <script>
 // ====== КОНФИГУРАЦИЯ ======
-const API_URL = 'https://script.google.com/macros/s/AKfycbwCRx1FjoDW9DM3yswOtHCnNQ_zsDRvdndtf1LNwwhnBSO9JIu5cYZsq1QWaDtRmw7P/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxSAmuLCCAevCB8zeRqd6tqrRYYWdCdg4PLrYaz1lawocsnQf3oVy-pmJvcvcCQ8-QF/exec';
 
 let appData = { diary: [], comments: {}, questions: [], answers: {}, treats: 0 };
 let isAdmin = false;
@@ -376,6 +406,48 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 }
 
+function isSafeUrl(url) {
+  return /^https?:\/\//i.test(url);
+}
+
+// Рендер медиа из ссылки (фото / видео / YouTube / обычная ссылка)
+function renderMedia(media) {
+  if (!media) return '';
+  const url = String(media).trim();
+  if (!url || !isSafeUrl(url)) return '';
+
+  // YouTube
+  const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  if (yt) {
+    return `<div class="media-block">
+      <iframe width="560" height="315"
+        src="https://www.youtube.com/embed/${yt[1]}"
+        frameborder="0" allowfullscreen></iframe>
+    </div>`;
+  }
+
+  // Картинка
+  if (/\.(jpg|jpeg|png|gif|webp|bmp)(\?|#|$)/i.test(url)) {
+    return `<div class="media-block">
+      <img src="${escapeHtml(url)}" alt="Фото" loading="lazy">
+    </div>`;
+  }
+
+  // Видео
+  if (/\.(mp4|webm|mov|ogv)(\?|#|$)/i.test(url)) {
+    return `<div class="media-block">
+      <video controls preload="metadata">
+        <source src="${escapeHtml(url)}">
+      </video>
+    </div>`;
+  }
+
+  // Иначе — кликабельная ссылка (Mail.ru, Google Drive и т.п.)
+  return `<div class="media-block">
+    <a class="media-link" href="${escapeHtml(url)}" target="_blank" rel="noopener">📎 Открыть фото/видео</a>
+  </div>`;
+}
+
 function renderDiary() {
   const container = document.getElementById('diaryList');
   if (!appData.diary.length) {
@@ -392,6 +464,7 @@ function renderDiary() {
       <div class="diary-post">
         <div class="meta">${post.timestamp ? new Date(post.timestamp).toLocaleDateString('ru-RU') : ''}</div>
         <p>${escapeHtml(post.text)}</p>
+        ${renderMedia(post.media)}
 
         <div class="actions">
           <button class="like-btn ${liked ? 'liked' : ''}" onclick="likePost('${id}')">
@@ -549,15 +622,21 @@ async function addAnswer(questionId) {
 // ====== ДОБАВЛЕНИЕ ПОСТА (только автор) ======
 async function addPost() {
   const text = document.getElementById('newPostText').value.trim();
+  const media = document.getElementById('newPostMedia').value.trim();
   if (!text) {
     document.getElementById('newPostStatus').textContent = 'Напиши текст поста!';
     return;
   }
+  if (media && !isSafeUrl(media)) {
+    document.getElementById('newPostStatus').textContent = 'Ссылка должна начинаться с http:// или https://';
+    return;
+  }
   const pass = localStorage.getItem('leia_admin_pass') || '';
   try {
-    const json = await apiPost({ action: 'addPost', pass: pass, text: text });
+    const json = await apiPost({ action: 'addPost', pass: pass, text: text, media: media });
     if (json.ok) {
       document.getElementById('newPostText').value = '';
+      document.getElementById('newPostMedia').value = '';
       document.getElementById('newPostStatus').textContent = '✅ Пост опубликован!';
       await loadData();
     } else {
@@ -583,10 +662,19 @@ async function editPost(id) {
     return;
   }
 
+  const newMedia = prompt('Ссылка на фото или видео (пусто — убрать медиа):', post.media || '');
+  if (newMedia === null) return;
+
+  const media = newMedia.trim();
+  if (media && !isSafeUrl(media)) {
+    alert('Ссылка должна начинаться с http:// или https://');
+    return;
+  }
+
   const pass = localStorage.getItem('leia_admin_pass') || '';
 
   try {
-    const json = await apiPost({ action: 'editPost', pass, id, text });
+    const json = await apiPost({ action: 'editPost', pass, id, text, media });
     if (json.ok) await loadData();
     else alert(json.error || 'Ошибка');
   } catch (e) {
