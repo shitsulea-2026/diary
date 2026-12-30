@@ -111,7 +111,7 @@
     margin-bottom: 1.2rem;
   }
   .diary-post .meta { font-size: 0.85rem; color: #9a8a80; }
-  .diary-post .actions { margin-top: 0.5rem; display: flex; gap: 1rem; align-items: center; }
+  .diary-post .actions { margin-top: 0.5rem; display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
   .like-btn {
     background: none;
     border: 1px solid #e8a87c;
@@ -292,6 +292,7 @@
       <button class="btn" onclick="sendQuestion()">Отправить вопрос</button>
     </div>
     <div id="questionStatus" style="margin-top:0.5rem;font-size:0.9rem;color:#6b4c3b;"></div>
+    <div id="questionsList" style="margin-top:1rem;"></div>
   </section>
 
 </main>
@@ -313,9 +314,9 @@
 
 <script>
 // ====== КОНФИГУРАЦИЯ ======
-const API_URL = 'https://script.google.com/macros/s/AKfycby7ljowFeXKvmTi8jigJ-PIqVrjbmfzasS6R7YluuaMqP2OT6SgVhLhH_1-_0ve3hhD/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwCRx1FjoDW9DM3yswOtHCnNQ_zsDRvdndtf1LNwwhnBSO9JIu5cYZsq1QWaDtRmw7P/exec';
 
-let appData = { diary: [], comments: {}, questions: [], treats: 0 };
+let appData = { diary: [], comments: {}, questions: [], answers: {}, treats: 0 };
 let isAdmin = false;
 let likedPosts = JSON.parse(localStorage.getItem('leia_liked') || '[]');
 
@@ -337,13 +338,22 @@ async function loadData() {
     if (!json.ok) return;
 
     const rows = json.data;
+
     appData.diary = rows.filter(r => r.type === 'diary');
     appData.questions = rows.filter(r => r.type === 'question');
+
     appData.comments = {};
     rows.filter(r => r.type === 'comment').forEach(c => {
       if (!appData.comments[c.id]) appData.comments[c.id] = [];
       appData.comments[c.id].push(c);
     });
+
+    appData.answers = {};
+    rows.filter(r => r.type === 'answer').forEach(a => {
+      if (!appData.answers[a.id]) appData.answers[a.id] = [];
+      appData.answers[a.id].push(a);
+    });
+
     const treatRow = rows.find(r => r.type === 'treat');
     appData.treats = treatRow ? treatRow.likes : 0;
 
@@ -357,6 +367,12 @@ async function loadData() {
 function renderAll() {
   document.getElementById('treatCount').textContent = appData.treats;
   renderDiary();
+  renderQuestions();
+}
+
+function escapeHtml(s) {
+  if (!s) return '';
+  return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 }
 
 function renderDiary() {
@@ -365,22 +381,39 @@ function renderDiary() {
     container.innerHTML = '<p style="color:#9a8a80;">Пока нет записей. Лея скоро что-нибудь напишет!</p>';
     return;
   }
+
   container.innerHTML = appData.diary.map(post => {
     const id = post.id;
     const liked = likedPosts.includes(String(id));
     const comments = appData.comments[id] || [];
+
     return `
       <div class="diary-post">
         <div class="meta">${post.timestamp ? new Date(post.timestamp).toLocaleDateString('ru-RU') : ''}</div>
         <p>${escapeHtml(post.text)}</p>
+
         <div class="actions">
           <button class="like-btn ${liked ? 'liked' : ''}" onclick="likePost('${id}')">
             ❤️ ${post.likes || 0}
           </button>
+          ${isAdmin ? `
+            <button class="like-btn" onclick="editPost('${id}')">✏️ Редактировать</button>
+            <button class="like-btn" onclick="deletePost('${id}')">🗑 Удалить</button>
+          ` : ''}
         </div>
+
         <div class="comments-list">
-          ${comments.map(c => `<div class="comment-item"><strong>${escapeHtml(c.author)}:</strong> ${escapeHtml(c.text)}</div>`).join('')}
+          ${comments.map(c => `
+            <div class="comment-item">
+              <strong>${escapeHtml(c.author)}:</strong> ${escapeHtml(c.text)}
+              ${isAdmin ? `
+                <button class="like-btn" style="margin-left:0.5rem;padding:0.1rem 0.5rem;"
+                  onclick="deleteComment(${c.rowIndex})">🗑</button>
+              ` : ''}
+            </div>
+          `).join('')}
         </div>
+
         <div class="comment-form">
           <input type="text" id="cAuthor_${id}" placeholder="Имя" maxlength="50">
           <textarea id="cText_${id}" placeholder="Комментарий..." maxlength="300"></textarea>
@@ -391,9 +424,43 @@ function renderDiary() {
   }).join('');
 }
 
-function escapeHtml(s) {
-  if (!s) return '';
-  return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function renderQuestions() {
+  const container = document.getElementById('questionsList');
+  if (!container) return;
+
+  if (!appData.questions.length) {
+    container.innerHTML = '<p style="color:#9a8a80;">Пока вопросов нет.</p>';
+    return;
+  }
+
+  container.innerHTML = appData.questions.map(q => {
+    const answers = appData.answers[q.id] || [];
+
+    return `
+      <div class="diary-post">
+        <div class="meta">
+          ${q.timestamp ? new Date(q.timestamp).toLocaleDateString('ru-RU') : ''}
+          · ${escapeHtml(q.author || 'Гость')}
+        </div>
+        <p>${escapeHtml(q.text)}</p>
+
+        <div class="comments-list">
+          ${answers.map(a => `
+            <div class="comment-item">
+              <strong>${escapeHtml(a.author)}:</strong> ${escapeHtml(a.text)}
+            </div>
+          `).join('')}
+        </div>
+
+        ${isAdmin ? `
+          <div class="comment-form">
+            <textarea id="aText_${q.id}" placeholder="Ответ Леи..." maxlength="500"></textarea>
+            <button onclick="addAnswer('${q.id}')">Ответить</button>
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }).join('');
 }
 
 // ====== ДЕЙСТВИЯ ======
@@ -448,12 +515,33 @@ async function sendQuestion() {
     if (json.ok) {
       document.getElementById('qText').value = '';
       document.getElementById('questionStatus').textContent = '✅ Вопрос отправлен! Лея ответит, когда проснётся.';
+      await loadData();
     } else {
       document.getElementById('questionStatus').textContent = 'Ошибка: ' + (json.error || 'неизвестно');
     }
   } catch (e) {
     document.getElementById('questionStatus').textContent = 'Ошибка соединения';
     console.error(e);
+  }
+}
+
+async function addAnswer(questionId) {
+  const el = document.getElementById('aText_' + questionId);
+  const text = el ? el.value.trim() : '';
+  if (!text) return;
+
+  const pass = localStorage.getItem('leia_admin_pass') || '';
+
+  try {
+    const json = await apiPost({ action: 'answer', pass, questionId, text });
+    if (json.ok) {
+      await loadData();
+    } else {
+      alert(json.error || 'Ошибка');
+    }
+  } catch (e) {
+    console.error(e);
+    alert('Ошибка соединения');
   }
 }
 
@@ -477,6 +565,62 @@ async function addPost() {
   } catch (e) {
     document.getElementById('newPostStatus').textContent = 'Ошибка соединения';
     console.error(e);
+  }
+}
+
+// ====== РЕДАКТИРОВАНИЕ / УДАЛЕНИЕ ======
+async function editPost(id) {
+  const post = appData.diary.find(p => String(p.id) === String(id));
+  if (!post) return;
+
+  const newText = prompt('Редактировать пост:', post.text);
+  if (newText === null) return;
+
+  const text = newText.trim();
+  if (!text) {
+    alert('Пустой текст');
+    return;
+  }
+
+  const pass = localStorage.getItem('leia_admin_pass') || '';
+
+  try {
+    const json = await apiPost({ action: 'editPost', pass, id, text });
+    if (json.ok) await loadData();
+    else alert(json.error || 'Ошибка');
+  } catch (e) {
+    console.error(e);
+    alert('Ошибка соединения');
+  }
+}
+
+async function deletePost(id) {
+  if (!confirm('Удалить пост и все его комментарии?')) return;
+
+  const pass = localStorage.getItem('leia_admin_pass') || '';
+
+  try {
+    const json = await apiPost({ action: 'deletePost', pass, id });
+    if (json.ok) await loadData();
+    else alert(json.error || 'Ошибка');
+  } catch (e) {
+    console.error(e);
+    alert('Ошибка соединения');
+  }
+}
+
+async function deleteComment(rowIndex) {
+  if (!confirm('Удалить комментарий?')) return;
+
+  const pass = localStorage.getItem('leia_admin_pass') || '';
+
+  try {
+    const json = await apiPost({ action: 'deleteComment', pass, rowIndex });
+    if (json.ok) await loadData();
+    else alert(json.error || 'Ошибка');
+  } catch (e) {
+    console.error(e);
+    alert('Ошибка соединения');
   }
 }
 
@@ -540,6 +684,7 @@ async function doLogin() {
       document.getElementById('adminBar').classList.add('show');
       document.getElementById('newPostCard').style.display = 'block';
       hideLogin();
+      renderAll();
     } else {
       document.getElementById('loginError').textContent = json.error || 'Ошибка входа';
     }
@@ -553,6 +698,7 @@ function logout() {
   localStorage.removeItem('leia_admin_pass');
   document.getElementById('adminBar').classList.remove('show');
   document.getElementById('newPostCard').style.display = 'none';
+  renderAll();
 }
 
 // ====== СТАРТ ======
