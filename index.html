@@ -55,11 +55,9 @@
   }
   .card h2 { color: #6b4c3b; margin-bottom: 0.8rem; font-size: 1.3rem; }
 
-  /* Приветствие */
   .hero { text-align: center; }
   .hero p { font-size: 1.1rem; }
 
-  /* Угощения */
   .treat-box { text-align: center; }
   .treat-count {
     font-size: 3rem;
@@ -81,7 +79,6 @@
   .btn:hover { background: #d4916a; }
   .btn:disabled { opacity: 0.5; cursor: default; }
 
-  /* Пятнашки */
   .puzzle-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -108,7 +105,6 @@
   .puzzle-msg { text-align: center; font-weight: 600; color: #e8a87c; min-height: 1.5em; }
   .puzzle-controls { text-align: center; margin-top: 0.5rem; }
 
-  /* Дневник */
   .diary-post {
     border-left: 4px solid #e8a87c;
     padding-left: 1rem;
@@ -149,7 +145,6 @@
   .comments-list { margin-top: 0.6rem; font-size: 0.9rem; }
   .comment-item { background: #fdf6f0; padding: 0.5rem 0.8rem; border-radius: 8px; margin-top: 0.4rem; }
 
-  /* Вопросы */
   .question-form { display: flex; flex-direction: column; gap: 0.6rem; max-width: 500px; }
   .question-form input, .question-form textarea {
     padding: 0.6rem;
@@ -161,7 +156,6 @@
   .question-form textarea { min-height: 80px; resize: vertical; }
   .question-form button { align-self: flex-start; }
 
-  /* Автор */
   .admin-bar {
     background: #3a2e2a;
     color: #fff;
@@ -272,6 +266,16 @@
     </div>
   </section>
 
+  <!-- Форма нового поста (только автор) -->
+  <section class="card" id="newPostCard" style="display:none;">
+    <h2>✍️ Новый пост в дневник</h2>
+    <div class="question-form">
+      <textarea id="newPostText" placeholder="Что написать в дневник..." maxlength="1000"></textarea>
+      <button class="btn" onclick="addPost()">Опубликовать</button>
+    </div>
+    <div id="newPostStatus" style="margin-top:0.5rem;font-size:0.9rem;color:#6b4c3b;"></div>
+  </section>
+
   <!-- Дневник -->
   <section class="card" id="diary">
     <h2>📔 Дневник Леи</h2>
@@ -309,7 +313,7 @@
 
 <script>
 // ====== КОНФИГУРАЦИЯ ======
-const API_URL = 'https://script.google.com/macros/s/AKfycbzMHqpbdZxbcdY3DaHXkT2auqnkZWQ989ca7lul0dfHJ2cBstkndH7QooH6ewzobHD1/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbw-7xeJDiadPGTvStHBD-dJ9KNZDBbKh0qoXnT_VSwXd9oYLmW_M0kCNxKVriapMkgv/exec';
 
 let appData = { diary: [], comments: {}, questions: [], treats: 0 };
 let isAdmin = false;
@@ -319,7 +323,6 @@ let likedPosts = JSON.parse(localStorage.getItem('leia_liked') || '[]');
 async function apiPost(payload) {
   const res = await fetch(API_URL, {
     method: 'POST',
-    // ВАЖНО: text/plain, чтобы не было preflight-запроса
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(payload)
   });
@@ -454,6 +457,29 @@ async function sendQuestion() {
   }
 }
 
+// ====== ДОБАВЛЕНИЕ ПОСТА (только автор) ======
+async function addPost() {
+  const text = document.getElementById('newPostText').value.trim();
+  if (!text) {
+    document.getElementById('newPostStatus').textContent = 'Напиши текст поста!';
+    return;
+  }
+  const pass = localStorage.getItem('leia_admin_pass') || '';
+  try {
+    const json = await apiPost({ action: 'addPost', pass: pass, text: text });
+    if (json.ok) {
+      document.getElementById('newPostText').value = '';
+      document.getElementById('newPostStatus').textContent = '✅ Пост опубликован!';
+      await loadData();
+    } else {
+      document.getElementById('newPostStatus').textContent = 'Ошибка: ' + (json.error || 'неизвестно');
+    }
+  } catch (e) {
+    document.getElementById('newPostStatus').textContent = 'Ошибка соединения';
+    console.error(e);
+  }
+}
+
 // ====== ПЯТНАШКИ ======
 let puzzleTiles = [];
 let emptyIndex = 15;
@@ -510,7 +536,9 @@ async function doLogin() {
     const json = await apiPost({ action: 'login', user, pass });
     if (json.ok) {
       isAdmin = true;
+      localStorage.setItem('leia_admin_pass', pass);
       document.getElementById('adminBar').classList.add('show');
+      document.getElementById('newPostCard').style.display = 'block';
       hideLogin();
     } else {
       document.getElementById('loginError').textContent = json.error || 'Ошибка входа';
@@ -522,10 +550,17 @@ async function doLogin() {
 }
 function logout() {
   isAdmin = false;
+  localStorage.removeItem('leia_admin_pass');
   document.getElementById('adminBar').classList.remove('show');
+  document.getElementById('newPostCard').style.display = 'none';
 }
 
 // ====== СТАРТ ======
+if (localStorage.getItem('leia_admin_pass')) {
+  isAdmin = true;
+  document.getElementById('adminBar').classList.add('show');
+  document.getElementById('newPostCard').style.display = 'block';
+}
 initPuzzle();
 loadData();
 </script>
